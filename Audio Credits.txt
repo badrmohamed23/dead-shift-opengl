@@ -1,0 +1,6 @@
+Background audio: horror bells 11x.wav by klankbeeld, via Freesound
+Source: https://freesound.org/people/klankbeeld/sounds/582728/
+License: Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+
+Dead Shift uses the full-length public high-quality preview, converted to mono PCM with short fades at the loop boundary.
