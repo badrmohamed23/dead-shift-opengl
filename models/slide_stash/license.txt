@@ -1,0 +1,11 @@
+Model Information:
+* title:	Dexter Morgan's Stash
+* source:	https://sketchfab.com/3d-models/dexter-morgans-stash-6c73da504b1c48b89be880e0e03022ad
+* author:	apt_prose7 (https://sketchfab.com/apt_prose7)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Dexter Morgan's Stash" (https://sketchfab.com/3d-models/dexter-morgans-stash-6c73da504b1c48b89be880e0e03022ad) by apt_prose7 (https://sketchfab.com/apt_prose7) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)

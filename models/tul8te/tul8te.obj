@@ -1,0 +1,21 @@
+# Life-size cardboard cutout of Tul8te (1.8 m tall, 0.68 m wide).
+# Two quads: the front and the back, both show the photo.
+mtllib tul8te.mtl
+o cutout
+v -0.34 0.0  0.005
+v  0.34 0.0  0.005
+v  0.34 1.8  0.005
+v -0.34 1.8  0.005
+v -0.34 0.0 -0.005
+v  0.34 0.0 -0.005
+v  0.34 1.8 -0.005
+v -0.34 1.8 -0.005
+vt 0.0 0.0
+vt 1.0 0.0
+vt 1.0 1.0
+vt 0.0 1.0
+vn 0.0 0.0  1.0
+vn 0.0 0.0 -1.0
+usemtl cutout
+f 1/1/1 2/2/1 3/3/1 4/4/1
+f 6/2/2 5/1/2 8/4/2 7/3/2

@@ -1,0 +1,11 @@
+Model Information:
+* title:	Raccoon
+* source:	https://sketchfab.com/3d-models/raccoon-f6f39f401b114113ad84a7e72bebe0c6
+* author:	BabaJay (https://sketchfab.com/BabaJay)
+
+Model License:
+* license type:	CC-BY-NC-SA-4.0 (http://creativecommons.org/licenses/by-nc-sa/4.0/)
+* requirements:	Author must be credited. No commercial use. Modified versions must have the same license.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Raccoon" (https://sketchfab.com/3d-models/raccoon-f6f39f401b114113ad84a7e72bebe0c6) by BabaJay (https://sketchfab.com/BabaJay) licensed under CC-BY-NC-SA-4.0 (http://creativecommons.org/licenses/by-nc-sa/4.0/)

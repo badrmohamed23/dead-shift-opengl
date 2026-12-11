@@ -1,0 +1,11 @@
+Model Information:
+* title:	Chainsaw
+* source:	https://sketchfab.com/3d-models/chainsaw-8d1c55a879b046ba940414f5ee57f401
+* author:	Rescue3D Assets (https://sketchfab.com/rescue3d)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Chainsaw" (https://sketchfab.com/3d-models/chainsaw-8d1c55a879b046ba940414f5ee57f401) by Rescue3D Assets (https://sketchfab.com/rescue3d) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)

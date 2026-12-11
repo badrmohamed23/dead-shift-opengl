@@ -1,0 +1,28 @@
+Credits
+=======
+
+3D models (Sketchfab; each folder's license.txt has the full text):
+- ac_unit: "Old window air conditioner" (https://sketchfab.com/3d-models/old-window-air-conditioner-df7687570458444cb66fecdbfea2adc4) by HASSAN (https://sketchfab.com/7ASSAN) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+- autopsy_table: "Autopsy table" (https://sketchfab.com/3d-models/autopsy-table-c56bae8cd45747fda74e2f0180f494a0) by Veterock (https://sketchfab.com/windofglass) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+- bleach: "Bleach Bottle" (https://sketchfab.com/3d-models/bleach-bottle-522de1d948004544b07cd36a078f49a6) by Pancrudo14 (https://sketchfab.com/Pancrudo14) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+- chainsaw: "Chainsaw" (https://sketchfab.com/3d-models/chainsaw-8d1c55a879b046ba940414f5ee57f401) by Rescue3D Assets (https://sketchfab.com/rescue3d) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+- coffee_table: "Coffee Table" (https://sketchfab.com/3d-models/coffee-table-8dcb87c24b1e48ea9c253f3e37eff413) by NoMoreFeelings (https://sketchfab.com/NoMoreFeelings) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+- duct_tape: "Duct Tape" (https://sketchfab.com/3d-models/duct-tape-859dab7e35a549c7a5417d76096252c1) by Andough (https://sketchfab.com/andough) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+- garbage_bag: "Garbage Bag" (https://sketchfab.com/3d-models/garbage-bag-bf200222d79d4411aade19ddf312f122) by Bailief (https://sketchfab.com/Bailief) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+- katanas: "Deadpool's Katanas" (https://sketchfab.com/3d-models/deadpools-katanas-264b8f0ec0104bf3aae6c7a624280f40) by Anthony Yanez (https://sketchfab.com/paulyanez) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+- knife: "Knife in blood" (https://sketchfab.com/3d-models/knife-in-blood-59cec35498d747e982a9a65b016ee056) by apt_prose7 (https://sketchfab.com/apt_prose7) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+- mjolnir: "Mjolnir (Thor's hammer)" (https://sketchfab.com/3d-models/mjolnir-thors-hammer-ecca1232710f4721b14d64a90bba6557) by TheDevilsEye (https://sketchfab.com/TheDevilsEye) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+- player: "Casual Man Character" (https://sketchfab.com/3d-models/casual-man-character-05d9dd5bdddd4157bd46dc179781ee6e) by Bogdan Streletskiy (https://sketchfab.com/streletskiy) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+- raccoon: "Raccoon" (https://sketchfab.com/3d-models/raccoon-f6f39f401b114113ad84a7e72bebe0c6) by BabaJay (https://sketchfab.com/BabaJay) licensed under CC-BY-NC-SA-4.0 (http://creativecommons.org/licenses/by-nc-sa/4.0/)
+- shisha: "Hookah" (https://sketchfab.com/3d-models/hookah-e14b842465864eada037488b7e4281f2) by Irina.Tuchna (https://sketchfab.com/Irina.Tuchna) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+- slide_stash: "Dexter Morgan's Stash" (https://sketchfab.com/3d-models/dexter-morgans-stash-6c73da504b1c48b89be880e0e03022ad) by apt_prose7 (https://sketchfab.com/apt_prose7) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+- sofa: "Old Couch" (https://sketchfab.com/3d-models/old-couch-8da7e0d122f544e2862b4e592988e183) by Oliver Triplett (https://sketchfab.com/OliverTriplett) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+- surgical_lamp: "Operating room lamps" (https://sketchfab.com/3d-models/operating-room-lamps-04a8ddf6e47141289ce0372e9e842167) by House Doctor (https://sketchfab.com/chin4grci4) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+- syringe: "Syringe" (https://sketchfab.com/3d-models/syringe-324b3ed0026940808db353c8c6d7450e) by stfuaahil (https://sketchfab.com/stfuaahil) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+- tv: "Vintage TV Free" (https://sketchfab.com/3d-models/vintage-tv-free-ed92cac6b8d64ea48ea4f91ce9bf350b) by donnichols (https://sketchfab.com/donnichols) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+- walkman: "Sony Walkman TPS-L2 Cassette Player" (https://sketchfab.com/3d-models/sony-walkman-tps-l2-cassette-player-3cad4141c9aa4e67ba1d2ab1e5b9d277) by berilbasak (https://sketchfab.com/berilbaska) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+- tul8te: made for this project (two textured quads, models/tul8te/tul8te.obj) from a photo, background removed with tools/make_cutout.py
+
+Textures: Poly Haven (polyhaven.com), CC0.
+Sounds: generated for this project with tools/make_sounds.py.
+Audio library: miniaudio (David Reid), public domain / MIT-0.

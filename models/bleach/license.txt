@@ -1,0 +1,11 @@
+Model Information:
+* title:	Bleach Bottle
+* source:	https://sketchfab.com/3d-models/bleach-bottle-522de1d948004544b07cd36a078f49a6
+* author:	Pancrudo14 (https://sketchfab.com/Pancrudo14)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Bleach Bottle" (https://sketchfab.com/3d-models/bleach-bottle-522de1d948004544b07cd36a078f49a6) by Pancrudo14 (https://sketchfab.com/Pancrudo14) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)

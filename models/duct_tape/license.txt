@@ -1,0 +1,11 @@
+Model Information:
+* title:	Duct Tape
+* source:	https://sketchfab.com/3d-models/duct-tape-859dab7e35a549c7a5417d76096252c1
+* author:	Andough (https://sketchfab.com/andough)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Duct Tape" (https://sketchfab.com/3d-models/duct-tape-859dab7e35a549c7a5417d76096252c1) by Andough (https://sketchfab.com/andough) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)

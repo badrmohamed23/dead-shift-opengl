@@ -1,0 +1,4 @@
+# Cardboard cutout of Tul8te: the photo is the texture
+newmtl cutout
+Kd 1.0 1.0 1.0
+map_Kd tul8te.png
