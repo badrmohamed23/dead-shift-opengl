@@ -40,7 +40,7 @@
 const unsigned int SCR_WIDTH = 1280;
 const unsigned int SCR_HEIGHT = 720;
 
-const float ROOM_HALF_SIZE = 5.0f;  // each room is 10 x 10 metres
+const float ROOM_HALF_SIZE = 4.0f;  // each room is 8 x 8 metres
 const float ROOM_HEIGHT = 3.2f;
 const float WALL_MARGIN = 0.4f;     // how close the player can get to a wall
 
@@ -54,7 +54,17 @@ const float INTERACTION_TIME = 3.0f; // seconds the camera stays on an object
 // ---------------------------------------------------------------------
 enum Room { APARTMENT = 0, KILL_ROOM = 1 };
 enum View { VIEW_NORMAL = 0, VIEW_TOP = 1, VIEW_FRONT = 2, VIEW_SIDE = 3 };
-enum Animation { NONE, MOVE, SPIN, GROW, GLOW }; // the 4 interaction types
+// what an object does when the player presses E on it
+enum Animation {
+    NONE,        // not interactive
+    SLIDE_OUT,   // slides forward out of where it is, then back   (translation)
+    LIFT,        // lifts up and turns around once, then back down  (translation + rotation)
+    ROCK,        // wobbles back and forth on its base              (rotation)
+    SHAKE,       // shakes as if something is inside it             (rotation)
+    BEAT,        // pulses to the music                             (scale)
+    GLOW,        // glows orange                                    (colour)
+    LIGHT_UP     // glows white and lights up the room              (colour + light)
+};
 
 int currentRoom = APARTMENT;
 int currentView = VIEW_NORMAL;
@@ -63,7 +73,7 @@ bool horrorMode = false;
 int lampColour = 0;        // changed with L
 
 // the player
-glm::vec3 playerPos(0.0f, 0.0f, 3.2f);
+glm::vec3 playerPos(0.0f, 0.0f, 2.8f);
 float playerYaw = -90.0f;  // -90 = looking towards -z (same as Lab 4)
 float playerPitch = 0.0f;
 
@@ -79,7 +89,9 @@ float lastFrame = 0.0f;
 ma_engine audio;
 bool audioReady = false;
 float stepTimer = 0.0f;
+int stepNumber = 0;        // cycles through the 4 footstep sounds
 float bumpTimer = 0.0f;
+ma_sound horrorLoop;       // the horror background sound (started/stopped with H)
 
 void playSound(const char* file)
 {
@@ -99,39 +111,44 @@ struct SceneObject {
     float size;           // length of its longest side in metres
 
     // interaction (only used when animation != NONE)
-    Animation animation;
-    float range;          // how close the player must be (metres)
-    float viewAngle;      // how far off-centre the player may look (degrees)
-    float cameraDistance; // inspection camera: how far from the object (metres)
-    float cameraAngle;    // inspection camera: from which side (degrees, 0 = from +z)
+    Animation animation = NONE;
+    float range = 0.0f;           // how close the player must be (metres)
+    float viewAngle = 0.0f;       // how far off-centre the player may look (degrees)
+    float cameraDistance = 0.0f;  // inspection camera: how far from the object (metres)
+    float cameraAngle = 0.0f;     // inspection camera: from which side (degrees, 0 = from +z)
+    std::string key = "";         // short name: its sound is sounds/obj_<key>.wav, its
+                                  // on-screen texts are ui/prompt_<key>.png and ui/caption_<key>.png
 
-    Model* model;         // filled in by loadModels()
+    Model* model = nullptr;          // filled in when the game starts
+    unsigned int promptTexture = 0;  // "E  Check the AC"
+    unsigned int captionTexture = 0; // text shown during the interaction
 };
 
 // Every object in the game. Each room has 9-10 different models, 4 of them interactive.
+// position = where the bottom centre of the model stands (x, height, z). The room goes from -4 to 4.
 std::vector<SceneObject> objects = {
-    //  name             file                                    room       position                       rotY   size   animation range angle  cam.dist cam.angle
-    // ---- Dexter's apartment ----
-    { "Sofa",           "models/sofa/scene.gltf",           APARTMENT, glm::vec3( 0.0f, 0.0f,  1.5f),  180.0f, 2.2f,  NONE },
-    { "Coffee table",   "models/coffee_table/scene.gltf",   APARTMENT, glm::vec3( 0.0f, 0.0f, -0.6f),    0.0f, 1.2f,  NONE },
-    { "TV",             "models/tv/scene.gltf",             APARTMENT, glm::vec3( 0.0f, 0.0f, -4.5f),    0.0f, 0.9f,  NONE },
-    { "AC unit",        "models/ac_unit/scene.gltf",        APARTMENT, glm::vec3(-4.7f, 1.3f,  0.0f),   90.0f, 0.7f,  NONE },
-    { "Mjolnir",        "models/mjolnir/scene.gltf",        APARTMENT, glm::vec3(-1.6f, 0.0f,  1.0f),    0.0f, 0.4f,  NONE },
-    { "Raccoon plush",  "models/raccoon/scene.gltf",        APARTMENT, glm::vec3(-3.8f, 0.0f, -3.8f),   45.0f, 0.5f,  NONE },
-    { "Shisha",         "models/shisha/scene.gltf",         APARTMENT, glm::vec3( 1.6f, 0.0f, -0.6f),    0.0f, 0.9f,  GLOW, 2.5f, 30.0f, 1.3f,    0.0f },
-    { "Tul8te cutout",  "models/tul8te/tul8te.obj",         APARTMENT, glm::vec3( 3.8f, 0.0f, -3.8f),  -45.0f, 1.8f,  GROW, 3.0f, 25.0f, 2.4f,  -45.0f },
-    { "Blood slides",   "models/slide_stash/scene.gltf",    APARTMENT, glm::vec3(-4.5f, 1.0f,  0.0f),   90.0f, 0.35f, MOVE, 2.0f, 30.0f, 0.7f,   90.0f },
-    { "Walkman",        "models/walkman/scene.gltf",        APARTMENT, glm::vec3( 0.3f, 0.45f,-0.6f),    0.0f, 0.15f, SPIN, 2.0f, 35.0f, 0.35f,   0.0f },
-    // ---- The kill room ----
-    { "Autopsy table",  "models/autopsy_table/scene.gltf",  KILL_ROOM, glm::vec3( 0.0f, 0.0f, -1.0f),    0.0f, 2.2f,  NONE },
-    { "Knife",          "models/knife/scene.gltf",          KILL_ROOM, glm::vec3(-3.0f, 0.0f, -4.6f),    0.0f, 0.35f, NONE },
-    { "Bleach",         "models/bleach/scene.gltf",         KILL_ROOM, glm::vec3( 3.9f, 0.0f,  3.9f),    0.0f, 0.35f, NONE },
-    { "Duct tape",      "models/duct_tape/scene.gltf",      KILL_ROOM, glm::vec3( 1.6f, 0.0f,  0.4f),    0.0f, 0.15f, NONE },
-    { "Chainsaw",       "models/chainsaw/scene.gltf",       KILL_ROOM, glm::vec3(-3.8f, 0.0f, -3.6f),   30.0f, 0.8f,  NONE },
-    { "Surgical lamp",  "models/surgical_lamp/scene.gltf",  KILL_ROOM, glm::vec3( 2.0f, 0.0f, -1.0f),  -90.0f, 2.0f,  GLOW, 3.0f, 30.0f, 2.6f,    0.0f },
-    { "Katanas",        "models/katanas/scene.gltf",        KILL_ROOM, glm::vec3( 4.7f, 1.2f,  1.5f),  -90.0f, 1.0f,  SPIN, 2.5f, 30.0f, 1.4f,  -90.0f },
-    { "M99 syringe",    "models/syringe/scene.gltf",        KILL_ROOM, glm::vec3(-3.0f, 0.0f,  2.5f),    0.0f, 0.25f, GROW, 2.0f, 35.0f, 0.45f,   0.0f },
-    { "Garbage bag",    "models/garbage_bag/scene.gltf",    KILL_ROOM, glm::vec3(-3.8f, 0.0f,  3.8f),   90.0f, 0.8f,  MOVE, 2.5f, 30.0f, 1.3f,  135.0f },
+    //  name             file                                    room       position                       rotY   size   animation  range angle  cam.dist cam.angle key
+    // ---- Dexter's apartment: a living room (sofa facing the TV) ----
+    { "Sofa",           "models/sofa/scene.gltf",           APARTMENT, glm::vec3( 0.0f, 0.0f,  -0.2f),  180.0f, 2.2f,  NONE },
+    { "Coffee table",   "models/coffee_table/scene.gltf",   APARTMENT, glm::vec3( 0.0f, 0.0f,  -1.6f),    0.0f, 1.2f,  NONE },
+    { "TV",             "models/tv/scene.gltf",             APARTMENT, glm::vec3( 0.0f, 0.0f,  -3.75f),   0.0f, 0.9f,  NONE },
+    { "AC unit",        "models/ac_unit/scene.gltf",        APARTMENT, glm::vec3(-3.7f, 1.3f,  -1.5f),   90.0f, 0.7f,  NONE },
+    { "Mjolnir",        "models/mjolnir/scene.gltf",        APARTMENT, glm::vec3(-2.9f, 0.0f,   2.9f),   30.0f, 0.4f,  NONE },
+    { "Raccoon plush",  "models/raccoon/scene.gltf",        APARTMENT, glm::vec3(-0.6f, 0.42f, -0.15f), 180.0f, 0.4f,  NONE },  // sitting on the sofa
+    { "Blood slides",   "models/slide_stash/scene.gltf",    APARTMENT, glm::vec3(-3.75f,1.42f, -1.5f),   90.0f, 0.35f, SLIDE_OUT, 2.5f, 30.0f, 1.5f,  70.0f, "ac" },      // hidden INSIDE the AC
+    { "Walkman",        "models/walkman/scene.gltf",        APARTMENT, glm::vec3( 0.3f, 0.31f, -1.6f),    0.0f, 0.15f, BEAT,      2.5f, 35.0f, 0.4f,   0.0f, "walkman" }, // on the coffee table
+    { "Shisha",         "models/shisha/scene.gltf",         APARTMENT, glm::vec3( 1.75f,0.0f,  -0.9f),    0.0f, 0.9f,  GLOW,      2.5f, 30.0f, 1.5f,  30.0f, "shisha" },  // next to the sofa
+    { "Tul8te cutout",  "models/tul8te/tul8te.obj",         APARTMENT, glm::vec3( 3.0f, 0.0f,   2.3f),  -60.0f, 1.8f,  ROCK,      3.0f, 25.0f, 2.3f, -60.0f, "tul8te" },  // greets you at the door
+    // ---- The kill room: everything around the autopsy table ----
+    { "Autopsy table",  "models/autopsy_table/scene.gltf",  KILL_ROOM, glm::vec3( 0.0f, 0.0f,  -0.5f),    0.0f, 2.2f,  NONE },
+    { "Knife",          "models/knife/scene.gltf",          KILL_ROOM, glm::vec3( 0.6f, 0.87f, -0.4f),   10.0f, 0.35f, NONE },  // on the table
+    { "Duct tape",      "models/duct_tape/scene.gltf",      KILL_ROOM, glm::vec3( 0.5f, 0.87f,  0.3f),    0.0f, 0.15f, NONE },  // on the table
+    { "Bleach",         "models/bleach/scene.gltf",         KILL_ROOM, glm::vec3(-3.55f,0.0f,  -1.6f),    0.0f, 0.35f, NONE },  // the clean-up corner
+    { "Chainsaw",       "models/chainsaw/scene.gltf",       KILL_ROOM, glm::vec3(-3.4f, 0.0f,  -3.4f),   60.0f, 0.8f,  NONE },
+    { "Surgical lamps", "models/surgical_lamp/scene.gltf",  KILL_ROOM, glm::vec3( 1.6f, 0.0f,  -0.5f),  -90.0f, 2.6f,  LIGHT_UP,  3.0f, 35.0f, 3.2f,  20.0f, "lamp" },    // beside the table
+    { "Katanas",        "models/katanas/scene.gltf",        KILL_ROOM, glm::vec3( 3.85f,1.1f,   1.6f),  -90.0f, 1.0f,  SLIDE_OUT, 2.5f, 30.0f, 2.2f, -90.0f, "katanas" }, // on the wall
+    { "M99 syringe",    "models/syringe/scene.gltf",        KILL_ROOM, glm::vec3( 0.3f, 0.87f, -0.1f),    0.0f, 0.25f, LIFT,      2.0f, 35.0f, 0.5f,  60.0f, "syringe" }, // on the table
+    { "Garbage bag",    "models/garbage_bag/scene.gltf",    KILL_ROOM, glm::vec3(-3.1f, 0.0f,  -2.4f),   90.0f, 0.8f,  SHAKE,     2.5f, 30.0f, 1.8f,  60.0f, "bag" },
 };
 
 // The player's own model (drawn in third person and in the top/front/side views).
@@ -169,7 +186,8 @@ float scaleFor(Model* model, float size)
 // Builds a model matrix: translation, rotation and scale.
 // The last translate moves the model's bottom centre to (0,0,0) first, so
 // "position" is where the object stands on the floor.
-glm::mat4 modelMatrix(Model* model, glm::vec3 position, float rotationY, float scale)
+// "tilt" leans the model forward/back around its base (used by ROCK and SHAKE).
+glm::mat4 modelMatrix(Model* model, glm::vec3 position, float rotationY, float scale, float tilt = 0.0f)
 {
     glm::vec3 bottomCentre((model->minCorner.x + model->maxCorner.x) / 2.0f,
                            model->minCorner.y,
@@ -177,6 +195,7 @@ glm::mat4 modelMatrix(Model* model, glm::vec3 position, float rotationY, float s
     glm::mat4 matrix = glm::mat4(1.0f);
     matrix = glm::translate(matrix, position);
     matrix = glm::rotate(matrix, glm::radians(rotationY), glm::vec3(0.0f, 1.0f, 0.0f));
+    matrix = glm::rotate(matrix, glm::radians(tilt), glm::vec3(1.0f, 0.0f, 0.0f));
     matrix = glm::scale(matrix, glm::vec3(scale));
     matrix = glm::translate(matrix, -bottomCentre);
     return matrix;
@@ -188,6 +207,14 @@ glm::vec3 objectCentre(const SceneObject& object)
     float scale = scaleFor(object.model, object.size);
     float height = (object.model->maxCorner.y - object.model->minCorner.y) * scale;
     return object.position + glm::vec3(0.0f, height / 2.0f, 0.0f);
+}
+
+// How far along the current interaction's animation is: goes 0 -> 1, stays at 1
+// for a moment, then goes back to 0, so the object ends in its initial state.
+float interactionAmount()
+{
+    float t = interactionTimer / INTERACTION_TIME;   // 0 -> 1 over the interaction
+    return glm::clamp(1.6f * sin(t * 3.14159f), 0.0f, 1.0f);
 }
 
 // Finds the interactive object the player is close to AND looking at.
@@ -321,27 +348,58 @@ float buttonVertices[] = {
 };
 unsigned int buttonVAO;
 unsigned int buttonTexture[4];
+unsigned int crosshairTexture;
 // centre of each button on the screen (-1..1) and its half size
 glm::vec2 buttonCentre[4] = { glm::vec2(-0.69f, -0.9f), glm::vec2(-0.23f, -0.9f), glm::vec2(0.23f, -0.9f), glm::vec2(0.69f, -0.9f) };
 glm::vec2 buttonHalfSize(0.2f, 0.06f);
 
-void drawButtons(Shader& shader)
+// Draws one flat image on the screen (a button, a prompt, a caption...).
+void drawImage(Shader& shader, unsigned int texture, glm::vec2 centre, glm::vec2 halfSize)
 {
-    glDisable(GL_DEPTH_TEST); // buttons are always on top
+    shader.setVec2("offset", centre);
+    shader.setVec2("size", halfSize);
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glDrawArrays(GL_TRIANGLES, 0, 6);
+}
+
+// Everything drawn on top of the 3D scene.
+void drawOverlay(Shader& shader)
+{
+    glDisable(GL_DEPTH_TEST);                          // always on top
+    glEnable(GL_BLEND);                                // images have see-through parts
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     shader.use();
-    shader.setVec2("size", buttonHalfSize);
     shader.setInt("buttonTexture", 0);
     glActiveTexture(GL_TEXTURE0);
     glBindVertexArray(buttonVAO);
+
+    // the 4 view buttons (buttons 0..2 = top/front/side, button 3 = perspective)
     for (int i = 0; i < 4; i++)
     {
-        // buttons 0..2 = top/front/side, button 3 = perspective (normal view)
         bool selected = (i < 3) ? (currentView == i + 1) : (currentView == VIEW_NORMAL);
-        shader.setVec2("offset", buttonCentre[i]);
         shader.setBool("selected", selected);
-        glBindTexture(GL_TEXTURE_2D, buttonTexture[i]);
-        glDrawArrays(GL_TRIANGLES, 0, 6);
+        drawImage(shader, buttonTexture[i], buttonCentre[i], buttonHalfSize);
     }
+    shader.setBool("selected", false);
+
+    // the sizes below keep each image's width/height ratio on a 16:9 window
+    if (activeObject != -1)
+    {
+        // during an interaction: the object's caption
+        drawImage(shader, objects[activeObject].captionTexture, glm::vec2(0.0f, -0.72f), glm::vec2(0.505f, 0.06f));
+    }
+    else
+    {
+        // "E  Check the AC" when an object can be used
+        int target = findTarget();
+        if (target != -1)
+            drawImage(shader, objects[target].promptTexture, glm::vec2(0.0f, -0.72f), glm::vec2(0.304f, 0.06f));
+        // a small dot in the middle of the screen in first person
+        if (currentView == VIEW_NORMAL && firstPerson)
+            drawImage(shader, crosshairTexture, glm::vec2(0.0f), glm::vec2(0.0125f, 0.022f));
+    }
+
+    glDisable(GL_BLEND);
     glEnable(GL_DEPTH_TEST);
 }
 
@@ -365,6 +423,25 @@ void pressViewButton(int button)
 // ---------------------------------------------------------------------
 // input
 // ---------------------------------------------------------------------
+
+// If the player is standing inside an object's footprint (the rectangle it
+// covers on the floor), push them back out along the shortest way.
+void pushOutOf(SceneObject& object)
+{
+    glm::vec3 extent = (object.model->maxCorner - object.model->minCorner) * scaleFor(object.model, object.size);
+    float halfX = extent.x / 2.0f + 0.25f;   // + 0.25 m so the player's body doesn't go in
+    float halfZ = extent.z / 2.0f + 0.25f;
+    if (fabs(sin(glm::radians(object.rotationY))) > 0.7f)
+        std::swap(halfX, halfZ);              // turned sideways: the rectangle is turned too
+
+    glm::vec3 d = playerPos - object.position;
+    if (fabs(d.x) >= halfX || fabs(d.z) >= halfZ)
+        return;                               // not inside
+    if (halfX - fabs(d.x) < halfZ - fabs(d.z))
+        playerPos.x = object.position.x + (d.x > 0 ? halfX : -halfX);
+    else
+        playerPos.z = object.position.z + (d.z > 0 ? halfZ : -halfZ);
+}
 
 // Held keys: movement and turning, checked every frame (like the labs).
 void processInput(GLFWwindow* window)
@@ -395,9 +472,17 @@ void processInput(GLFWwindow* window)
     stepTimer -= deltaTime;
     if (stepTimer <= 0.0f)
     {
-        playSound("sounds/step.wav");
+        // 4 slightly different footstep sounds, so walking doesn't sound repetitive
+        stepNumber = (stepNumber + 1) % 4;
+        std::string step = "sounds/step" + std::to_string(stepNumber + 1) + ".wav";
+        playSound(step.c_str());
         stepTimer = 0.45f;
     }
+
+    // furniture: the player cannot walk through objects standing on the floor
+    for (SceneObject& object : objects)
+        if (object.room == currentRoom && object.position.y == 0.0f)
+            pushOutOf(object);
 
     // room boundaries: the player cannot leave the room
     float limit = ROOM_HALF_SIZE - WALL_MARGIN;
@@ -428,7 +513,8 @@ void keyCallback(GLFWwindow* window, int key, int scancode, int action, int mods
         {
             activeObject = target;
             interactionTimer = 0.0f;
-            playSound("sounds/interact.wav");
+            std::string sound = "sounds/obj_" + objects[target].key + ".wav";
+            playSound(sound.c_str());
         }
     }
 
@@ -436,7 +522,7 @@ void keyCallback(GLFWwindow* window, int key, int scancode, int action, int mods
     if (key == GLFW_KEY_TAB)
     {
         currentRoom = (currentRoom == APARTMENT) ? KILL_ROOM : APARTMENT;
-        playerPos = glm::vec3(0.0f, 0.0f, 3.2f);
+        playerPos = glm::vec3(0.0f, 0.0f, 2.8f);
         playerYaw = -90.0f;
         playerPitch = 0.0f;
         activeObject = -1;
@@ -459,7 +545,15 @@ void keyCallback(GLFWwindow* window, int key, int scancode, int action, int mods
     {
         horrorMode = !horrorMode;
         if (horrorMode)
-            playSound("sounds/horror.wav");
+        {
+            playSound("sounds/horror_on.wav");
+            if (audioReady) ma_sound_start(&horrorLoop);   // heartbeat + drone
+        }
+        else
+        {
+            playSound("sounds/horror_off.wav");
+            if (audioReady) ma_sound_stop(&horrorLoop);
+        }
     }
 }
 
@@ -517,6 +611,14 @@ void setLights(Shader& shader, float time)
     glm::vec3 lampPos(0.0f, ROOM_HEIGHT - 0.3f, 0.0f);
     if (horrorMode)
         lampPos += glm::vec3(sin(time * 1.5f) * 1.2f, 0.0f, cos(time * 1.1f) * 1.2f);
+
+    // LIGHT_UP: while the surgical lamps are on, the room light becomes a bright
+    // white light right above the autopsy table
+    if (activeObject != -1 && objects[activeObject].animation == LIGHT_UP)
+    {
+        lamp = glm::mix(lamp, glm::vec3(2.5f, 2.5f, 2.3f), interactionAmount());
+        lampPos = glm::vec3(0.4f, 2.0f, -0.5f);
+    }
     shader.setVec3("pointLight.position", lampPos);
     shader.setVec3("pointLight.ambient", lamp * 0.1f);
     shader.setVec3("pointLight.diffuse", lamp * 1.2f);
@@ -582,7 +684,7 @@ glm::mat4 setupCamera(Shader& shader, float aspect, float time, glm::vec3& camer
     else
     {
         // top / front / side: orthographic views that frame the whole room (Lab 4)
-        float halfHeight = (currentView == VIEW_TOP) ? 6.2f : 3.0f;
+        float halfHeight = (currentView == VIEW_TOP) ? 5.0f : 2.6f;
         float halfWidth = halfHeight * aspect;
         if (currentView == VIEW_TOP)
         {
@@ -625,18 +727,43 @@ void drawObjects(Shader& shader, float time, unsigned int whiteTexture)
         float scale = scaleFor(object.model, object.size);
         glm::vec3 tint(1.0f);
 
+        float tilt = 0.0f;
+
         if (i == activeObject)
         {
-            // progress goes 0 -> 1 -> 0 during the interaction, so the object
-            // is back in its initial state (position, size, colour) at the end
-            float t = interactionTimer / INTERACTION_TIME;
-            float progress = sin(t * 3.14159f);
+            float amount = interactionAmount();     // 0 -> 1 -> 0
+            float t = interactionTimer;             // seconds since E was pressed
             // the direction the object's front points to (its +z turned by rotationY)
             glm::vec3 facing(sin(glm::radians(object.rotationY)), 0.0f, cos(glm::radians(object.rotationY)));
-            if (object.animation == MOVE) position += facing * 0.6f * progress;                     // slides out
-            if (object.animation == SPIN) rotation += 360.0f * t;                                   // one full turn
-            if (object.animation == GROW) scale *= 1.0f + 0.8f * progress;                          // grows
-            if (object.animation == GLOW) tint = glm::mix(glm::vec3(1.0f), glm::vec3(3.0f, 0.6f, 0.2f), progress); // glows red/orange
+
+            switch (object.animation)
+            {
+            case SLIDE_OUT: // e.g. the slide box comes out of the AC
+                position += facing * 0.6f * amount;
+                break;
+            case LIFT:      // picked up, turned around once, put back
+                position.y += 0.1f * amount;
+                rotation += 360.0f * t / INTERACTION_TIME;
+                break;
+            case ROCK:      // a poked cardboard cutout: wobbles less and less
+                tilt = 12.0f * sin(t * 8.0f) * (1.0f - t / INTERACTION_TIME);
+                break;
+            case SHAKE:     // something inside is moving...
+                tilt = 5.0f * sin(t * 40.0f) * amount;
+                rotation += 6.0f * sin(t * 27.0f) * amount;
+                break;
+            case BEAT:      // a short "bump" on every beat of the music (one every 0.75 s)
+                scale *= 1.0f + 0.15f * exp(-8.0f * fmod(t + 0.6f, 0.75f)) * amount;
+                break;
+            case GLOW:      // the coal heats up
+                tint = glm::mix(glm::vec3(1.0f), glm::vec3(2.2f, 0.9f, 0.4f), amount);
+                break;
+            case LIGHT_UP:  // the lamps switch on (setLights also brightens the room)
+                tint = glm::mix(glm::vec3(1.0f), glm::vec3(2.5f, 2.5f, 2.3f), amount);
+                break;
+            default:
+                break;
+            }
         }
         else if (horrorMode)
         {
@@ -645,15 +772,16 @@ void drawObjects(Shader& shader, float time, unsigned int whiteTexture)
             position.y += 0.03f * (1.0f + sin(time * 1.3f + i));
         }
 
-        shader.setMat4("model", modelMatrix(object.model, position, rotation, scale));
+        shader.setMat4("model", modelMatrix(object.model, position, rotation, scale, tilt));
         shader.setVec3("tint", tint);
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, whiteTexture); // for parts of a model that have no texture
         object.model->Draw(shader);
     }
 
-    // the player model: hidden in first person (the camera is inside his head)
-    bool showPlayer = !(currentView == VIEW_NORMAL && firstPerson) || activeObject != -1;
+    // the player model: hidden in first person (the camera is inside their head)
+    // and during an interaction (so it never blocks the close-up of the object)
+    bool showPlayer = !(currentView == VIEW_NORMAL && firstPerson) && activeObject == -1;
     if (showPlayer)
     {
         float scale = PLAYER_HEIGHT / (playerModel->maxCorner.y - playerModel->minCorner.y);
@@ -794,18 +922,29 @@ int main()
     buttonTexture[1] = TextureFromFile("button_front.png", "ui");
     buttonTexture[2] = TextureFromFile("button_side.png", "ui");
     buttonTexture[3] = TextureFromFile("button_perspective.png", "ui");
+    crosshairTexture = TextureFromFile("crosshair.png", "ui");
 
-    // sound (bonus): background music loops the whole time
-    ma_sound music;
+    // the "E" prompt and the caption of every interactive object
+    for (SceneObject& object : objects)
+    {
+        if (object.animation == NONE)
+            continue;
+        object.promptTexture = TextureFromFile(("prompt_" + object.key + ".png").c_str(), "ui");
+        object.captionTexture = TextureFromFile(("caption_" + object.key + ".png").c_str(), "ui");
+    }
+
+    // sound (bonus): a quiet room tone loops the whole time,
+    // the horror loop is prepared here and started by the H key
+    ma_sound ambient;
     if (ma_engine_init(NULL, &audio) == MA_SUCCESS)
     {
         audioReady = true;
-        if (ma_sound_init_from_file(&audio, "sounds/ambient.wav", 0, NULL, NULL, &music) == MA_SUCCESS)
-        {
-            ma_sound_set_looping(&music, MA_TRUE);
-            ma_sound_set_volume(&music, 0.5f);
-            ma_sound_start(&music);
-        }
+        ma_sound_init_from_file(&audio, "sounds/ambient.wav", 0, NULL, NULL, &ambient);
+        ma_sound_set_looping(&ambient, MA_TRUE);
+        ma_sound_start(&ambient);
+        ma_sound_init_from_file(&audio, "sounds/horror_loop.wav", 0, NULL, NULL, &horrorLoop);
+        ma_sound_set_looping(&horrorLoop, MA_TRUE);
+        ma_sound_set_volume(&horrorLoop, 0.8f);
     }
 
     // render loop
@@ -843,7 +982,7 @@ int main()
 
         drawRoom(sceneShader);
         drawObjects(sceneShader, currentFrame, whiteTexture);
-        drawButtons(buttonShader);
+        drawOverlay(buttonShader);
 
         updateTitle(window);
 
