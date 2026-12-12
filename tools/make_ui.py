@@ -13,7 +13,7 @@ TEXT = {
     "ac":      ("Check the AC",            "Dexter's trophy box: one blood slide per... hobby."),
     "walkman": ("Press play",              "Dexter's relaxing playlist. Very relaxing. Totally normal."),
     "shisha":  ("Light the shisha",        "Even serial killers need a break."),
-    "tul8te":  ("Poke Tul8te",             "Tul8te has been watching you this whole time."),
+    "tul8te":  ("Play Tul8te",             "Private concert. Tul8te has been waiting all night."),
     "lamp":    ("Switch on the lamps",     "Lights on. Time to get to work."),
     "katanas": ("Take a katana",           "Deadpool left these. Maximum effort."),
     "syringe": ("Pick up the syringe",     "M99. Tonight's special."),

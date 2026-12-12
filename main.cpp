@@ -17,8 +17,12 @@
 //    Esc            quit
 //  The four view buttons at the bottom of the screen can also be clicked.
 // =====================================================================
+// stops windows.h (included by miniaudio) from defining min/max macros,
+// which would break glm::max and glm::min in Visual Studio
+#define NOMINMAX
 #include <glad/glad.h>
 #include <GLFW/glfw3.h>
+#include <fstream>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -59,7 +63,7 @@ enum Animation {
     NONE,        // not interactive
     SLIDE_OUT,   // slides forward out of where it is, then back   (translation)
     LIFT,        // lifts up and turns around once, then back down  (translation + rotation)
-    ROCK,        // wobbles back and forth on its base              (rotation)
+    ROCK,        // dances: sways, turns and hops to a song         (rotation + translation)
     SHAKE,       // shakes as if something is inside it             (rotation)
     BEAT,        // pulses to the music                             (scale)
     GLOW,        // glows orange                                    (colour)
@@ -80,6 +84,7 @@ float playerPitch = 0.0f;
 // interaction
 int activeObject = -1;     // index of the object being inspected, -1 = none
 float interactionTimer = 0.0f;
+float interactionLength = INTERACTION_TIME; // seconds the current interaction lasts
 
 // timing (same as the labs)
 float deltaTime = 0.0f;
@@ -91,7 +96,27 @@ bool audioReady = false;
 float stepTimer = 0.0f;
 int stepNumber = 0;        // cycles through the 4 footstep sounds
 float bumpTimer = 0.0f;
-ma_sound horrorLoop;       // the horror background sound (started/stopped with H)
+ma_sound horrorLoop;       // the horror music (started/stopped with H)
+ma_sound tul8teSong;       // plays while Tul8te dances
+ma_sound walkmanSong;      // plays from the Walkman
+ma_sound theme;            // background music (Dexter main title)
+ma_sound surpriseLine;     // voice clip for the garbage bag
+ma_sound tonightLine;      // voice clip for the M99 syringe
+
+// If your own clip (sounds/my_*.wav, made by tools/trim_music.py) exists,
+// it is used instead of ours.
+const char* chooseSound(const char* yours, const char* ours)
+{
+    return std::ifstream(yours).good() ? yours : ours;
+}
+
+// Plays a loaded sound again from the beginning.
+void restartSound(ma_sound* sound)
+{
+    if (!audioReady) return;
+    ma_sound_seek_to_pcm_frame(sound, 0);
+    ma_sound_start(sound);
+}
 
 void playSound(const char* file)
 {
@@ -146,10 +171,42 @@ std::vector<SceneObject> objects = {
     { "Bleach",         "models/bleach/scene.gltf",         KILL_ROOM, glm::vec3(-3.55f,0.0f,  -1.6f),    0.0f, 0.35f, NONE },  // the clean-up corner
     { "Chainsaw",       "models/chainsaw/scene.gltf",       KILL_ROOM, glm::vec3(-3.4f, 0.0f,  -3.4f),   60.0f, 0.8f,  NONE },
     { "Surgical lamps", "models/surgical_lamp/scene.gltf",  KILL_ROOM, glm::vec3( 1.6f, 0.0f,  -0.5f),  -90.0f, 2.6f,  LIGHT_UP,  3.0f, 35.0f, 3.2f,  20.0f, "lamp" },    // beside the table
-    { "Katanas",        "models/katanas/scene.gltf",        KILL_ROOM, glm::vec3( 3.85f,1.1f,   1.6f),  -90.0f, 1.0f,  SLIDE_OUT, 2.5f, 30.0f, 2.2f, -90.0f, "katanas" }, // on the wall
+    { "Katanas",        "models/katanas/scene.gltf",        KILL_ROOM, glm::vec3( 3.85f,1.1f,   1.6f),  -90.0f, 1.0f,  SLIDE_OUT, 2.5f, 30.0f, 1.7f, -90.0f, "katanas" }, // on the wall
     { "M99 syringe",    "models/syringe/scene.gltf",        KILL_ROOM, glm::vec3( 0.3f, 0.87f, -0.1f),    0.0f, 0.25f, LIFT,      2.0f, 35.0f, 0.5f,  60.0f, "syringe" }, // on the table
-    { "Garbage bag",    "models/garbage_bag/scene.gltf",    KILL_ROOM, glm::vec3(-3.1f, 0.0f,  -2.4f),   90.0f, 0.8f,  SHAKE,     2.5f, 30.0f, 1.8f,  60.0f, "bag" },
+    { "Garbage bag",    "models/garbage_bag/scene.gltf",    KILL_ROOM, glm::vec3(-3.1f, 0.0f,  -2.4f),   90.0f, 0.8f,  SHAKE,     2.5f, 30.0f, 1.3f,  60.0f, "bag" },
 };
+
+// How long a loaded sound is, in seconds (0 if it could not be loaded).
+float soundSeconds(ma_sound* sound)
+{
+    float seconds = 0.0f;
+    if (audioReady)
+        ma_sound_get_length_in_seconds(sound, &seconds);
+    return seconds;
+}
+
+// Stops the songs and voice lines of the interactions.
+void stopClips()
+{
+    if (!audioReady) return;
+    ma_sound_stop(&tul8teSong);
+    ma_sound_stop(&walkmanSong);
+    ma_sound_stop(&tonightLine);
+    ma_sound_stop(&surpriseLine);
+}
+
+// Turns the background music down or off depending on what else is playing.
+void updateMusic()
+{
+    if (!audioReady) return;
+    bool concert = activeObject != -1
+                   && (objects[activeObject].key == "tul8te" || objects[activeObject].key == "walkman");
+    bool talking = ma_sound_is_playing(&tonightLine) || ma_sound_is_playing(&surpriseLine);
+    float level = talking ? 0.35f : 1.0f;                  // quieter under a voice
+    if (concert) level = 0.0f;                             // only the song
+    ma_sound_set_volume(&theme, horrorMode ? 0.0f : level); // horror has its own music
+    ma_sound_set_volume(&horrorLoop, 0.8f * level);
+}
 
 // The player's own model (drawn in third person and in the top/front/side views).
 Model* playerModel = nullptr;
@@ -213,7 +270,7 @@ glm::vec3 objectCentre(const SceneObject& object)
 // for a moment, then goes back to 0, so the object ends in its initial state.
 float interactionAmount()
 {
-    float t = interactionTimer / INTERACTION_TIME;   // 0 -> 1 over the interaction
+    float t = interactionTimer / interactionLength;  // 0 -> 1 over the interaction
     return glm::clamp(1.6f * sin(t * 3.14159f), 0.0f, 1.0f);
 }
 
@@ -309,7 +366,7 @@ void drawBox(Shader& shader, glm::vec3 centre, glm::vec3 size, glm::vec2 uvScale
     glDrawArrays(GL_TRIANGLES, 0, 36);
 }
 
-void drawRoom(Shader& shader)
+void drawRoom(Shader& shader, glm::vec3 cameraPos)
 {
     float s = ROOM_HALF_SIZE;
     shader.setVec3("tint", glm::vec3(1.0f));
@@ -321,15 +378,18 @@ void drawRoom(Shader& shader)
     drawBox(shader, glm::vec3(0.0f, -0.05f, 0.0f), glm::vec3(2 * s, 0.1f, 2 * s), glm::vec2(5.0f, 5.0f));
 
     glBindTexture(GL_TEXTURE_2D, wallTexture[currentRoom]);
-    // the ceiling and the wall closest to the camera are hidden in the
-    // top/front/side views, so those views can show the whole room
-    if (currentView == VIEW_NORMAL)
+    // a wall (or the ceiling) is not drawn when the camera is behind it: this lets
+    // the top/front/side and third-person cameras see into the room
+    float edge = s - 0.15f;
+    if (cameraPos.y < ROOM_HEIGHT)
         drawBox(shader, glm::vec3(0.0f, ROOM_HEIGHT + 0.05f, 0.0f), glm::vec3(2 * s, 0.1f, 2 * s), glm::vec2(4.0f, 4.0f));
-    drawBox(shader, glm::vec3(0.0f, ROOM_HEIGHT / 2, -s), glm::vec3(2 * s, ROOM_HEIGHT, 0.1f), glm::vec2(4.0f, 1.5f)); // back
-    if (currentView != VIEW_FRONT)
+    if (cameraPos.z > -edge)
+        drawBox(shader, glm::vec3(0.0f, ROOM_HEIGHT / 2, -s), glm::vec3(2 * s, ROOM_HEIGHT, 0.1f), glm::vec2(4.0f, 1.5f)); // back
+    if (cameraPos.z < edge)
         drawBox(shader, glm::vec3(0.0f, ROOM_HEIGHT / 2, s), glm::vec3(2 * s, ROOM_HEIGHT, 0.1f), glm::vec2(4.0f, 1.5f)); // front
-    drawBox(shader, glm::vec3(-s, ROOM_HEIGHT / 2, 0.0f), glm::vec3(0.1f, ROOM_HEIGHT, 2 * s), glm::vec2(1.5f, 4.0f)); // left
-    if (currentView != VIEW_SIDE)
+    if (cameraPos.x > -edge)
+        drawBox(shader, glm::vec3(-s, ROOM_HEIGHT / 2, 0.0f), glm::vec3(0.1f, ROOM_HEIGHT, 2 * s), glm::vec2(1.5f, 4.0f)); // left
+    if (cameraPos.x < edge)
         drawBox(shader, glm::vec3(s, ROOM_HEIGHT / 2, 0.0f), glm::vec3(0.1f, ROOM_HEIGHT, 2 * s), glm::vec2(1.5f, 4.0f)); // right
 }
 
@@ -513,8 +573,25 @@ void keyCallback(GLFWwindow* window, int key, int scancode, int action, int mods
         {
             activeObject = target;
             interactionTimer = 0.0f;
-            std::string sound = "sounds/obj_" + objects[target].key + ".wav";
-            playSound(sound.c_str());
+            std::string key = objects[target].key;
+
+            // some objects also have a song or a voice line
+            ma_sound* clip = nullptr;
+            if (key == "tul8te")  clip = &tul8teSong;
+            if (key == "walkman") clip = &walkmanSong;
+            if (key == "syringe") clip = &tonightLine;   // "Tonight's the night"
+            if (key == "bag")     clip = &surpriseLine;  // ...surprise
+
+            if (key != "tul8te" && key != "walkman")      // the object's own sound effect
+                playSound(("sounds/obj_" + key + ".wav").c_str());
+
+            // the interaction lasts as long as its clip (at least INTERACTION_TIME)
+            interactionLength = INTERACTION_TIME;
+            if (clip != nullptr)
+            {
+                restartSound(clip);
+                interactionLength = glm::max(INTERACTION_TIME, soundSeconds(clip));
+            }
         }
     }
 
@@ -526,6 +603,7 @@ void keyCallback(GLFWwindow* window, int key, int scancode, int action, int mods
         playerYaw = -90.0f;
         playerPitch = 0.0f;
         activeObject = -1;
+        stopClips();
         playSound("sounds/whoosh.wav");
     }
 
@@ -649,21 +727,14 @@ glm::mat4 setupCamera(Shader& shader, float aspect, float time, glm::vec3& camer
     glm::vec3 eye = playerPos + glm::vec3(0.0f, EYE_HEIGHT, 0.0f);
 
     // the normal navigation camera (first or third person)
-    glm::vec3 normalPos;
-    if (firstPerson)
-        normalPos = eye;   // the camera is the player's eyes
-    else                   // behind and over the right shoulder
-        normalPos = eye - walkDirection() * 1.8f + glm::vec3(0.0f, 0.4f, 0.0f)
-                  + glm::normalize(glm::cross(walkDirection(), glm::vec3(0.0f, 1.0f, 0.0f))) * 0.5f;
-
-    // keep the camera inside the room (otherwise it can end up behind a wall)
-    float limit = ROOM_HALF_SIZE - 0.1f;
-    normalPos.x = glm::clamp(normalPos.x, -limit, limit);
-    normalPos.z = glm::clamp(normalPos.z, -limit, limit);
-
-    // horror: camera shake
-    if (horrorMode)
-        normalPos += glm::vec3(sin(time * 31.0f), sin(time * 47.0f), 0.0f) * 0.03f;
+    glm::vec3 normalPos = eye;   // first person: the camera is the player's eyes
+    if (!firstPerson)            // third person: behind and over the right shoulder
+    {
+        // it stays 1.8 m back along the look direction, so the player is always in
+        // the picture. If that is outside the room, drawRoom hides that wall.
+        glm::vec3 right = glm::normalize(glm::cross(walkDirection(), glm::vec3(0.0f, 1.0f, 0.0f)));
+        normalPos = eye + glm::vec3(0.0f, 0.35f, 0.0f) + right * 0.45f - lookDirection() * 1.8f;
+    }
 
     if (activeObject != -1)
     {
@@ -679,7 +750,7 @@ glm::mat4 setupCamera(Shader& shader, float aspect, float time, glm::vec3& camer
         // the camera glides there in the first 0.6 s and back in the last 0.6 s:
         // blend goes 0 -> 1, stays at 1, then goes back to 0
         float blend = glm::smoothstep(0.0f, 0.6f, interactionTimer)
-                    * (1.0f - glm::smoothstep(INTERACTION_TIME - 0.6f, INTERACTION_TIME, interactionTimer));
+                    * (1.0f - glm::smoothstep(interactionLength - 0.6f, interactionLength, interactionTimer));
         cameraPos = glm::mix(normalPos, inspectPos, blend);
         glm::vec3 target = glm::mix(normalPos + lookDirection(), centre, blend);
         view = glm::lookAt(cameraPos, target, glm::vec3(0.0f, 1.0f, 0.0f));
@@ -712,6 +783,14 @@ glm::mat4 setupCamera(Shader& shader, float aspect, float time, glm::vec3& camer
             view = glm::lookAt(cameraPos, glm::vec3(0.0f, 1.6f, 0.0f), glm::vec3(0.0f, 1.0f, 0.0f));
         }
         projection = glm::ortho(-halfWidth, halfWidth, -halfHeight, halfHeight, 0.1f, 100.0f);
+    }
+
+    // horror: camera shake, in every view
+    if (horrorMode)
+    {
+        float strength = (activeObject == -1 && currentView != VIEW_NORMAL) ? 0.08f : 0.02f;
+        glm::vec3 shake(sin(time * 31.0f), sin(time * 47.0f), 0.0f);
+        view = glm::translate(glm::mat4(1.0f), shake * strength) * view;
     }
 
     shader.setMat4("projection", projection);
@@ -753,10 +832,12 @@ void drawObjects(Shader& shader, float time, unsigned int whiteTexture)
                 break;
             case LIFT:      // picked up, turned around once, put back
                 position.y += 0.1f * amount;
-                rotation += 360.0f * t / INTERACTION_TIME;
+                rotation += 360.0f * t / interactionLength;
                 break;
-            case ROCK:      // a poked cardboard cutout: wobbles less and less
-                tilt = 12.0f * sin(t * 8.0f) * (1.0f - t / INTERACTION_TIME);
+            case ROCK:      // the cutout dances: sways side to side on the beat and hops
+                tilt = 7.0f * sin(t * 3.14159f / 0.6f) * amount;                  // one beat = 0.6 s
+                rotation += 25.0f * sin(t * 3.14159f / 1.2f) * amount;
+                position.y += 0.12f * fabs(sin(t * 3.14159f / 0.6f)) * amount;
                 break;
             case SHAKE:     // something inside is moving...
                 tilt = 5.0f * sin(t * 40.0f) * amount;
@@ -779,7 +860,10 @@ void drawObjects(Shader& shader, float time, unsigned int whiteTexture)
         {
             // horror: objects move slowly by themselves
             rotation += 10.0f * sin(time * 0.8f + i);
-            position.y += 0.03f * (1.0f + sin(time * 1.3f + i));
+            // only things resting on furniture float up a little (if the furniture
+            // moved up too, it would swallow them)
+            if (object.position.y > 0.0f)
+                position.y += 0.03f * (1.0f + sin(time * 1.3f + i));
         }
 
         shader.setMat4("model", modelMatrix(object.model, position, rotation, scale, tilt));
@@ -943,18 +1027,26 @@ int main()
         object.captionTexture = TextureFromFile(("caption_" + object.key + ".png").c_str(), "ui");
     }
 
-    // sound (bonus): a quiet room tone loops the whole time,
+    // sound (bonus): the theme music loops the whole time,
     // the horror loop is prepared here and started by the H key
-    ma_sound ambient;
     if (ma_engine_init(NULL, &audio) == MA_SUCCESS)
     {
         audioReady = true;
-        ma_sound_init_from_file(&audio, "sounds/ambient.wav", 0, NULL, NULL, &ambient);
-        ma_sound_set_looping(&ambient, MA_TRUE);
-        ma_sound_start(&ambient);
-        ma_sound_init_from_file(&audio, "sounds/horror_loop.wav", 0, NULL, NULL, &horrorLoop);
+        ma_sound_init_from_file(&audio, chooseSound("sounds/my_theme.wav", "sounds/ambient.wav"),
+                                0, NULL, NULL, &theme);
+        ma_sound_set_looping(&theme, MA_TRUE);
+        ma_sound_start(&theme);
+        ma_sound_init_from_file(&audio, chooseSound("sounds/my_horror.wav", "sounds/horror_loop.wav"),
+                                0, NULL, NULL, &horrorLoop);
         ma_sound_set_looping(&horrorLoop, MA_TRUE);
-        ma_sound_set_volume(&horrorLoop, 0.8f);
+        ma_sound_init_from_file(&audio, chooseSound("sounds/my_tul8te.wav", "sounds/obj_tul8te.wav"),
+                                0, NULL, NULL, &tul8teSong);
+        ma_sound_init_from_file(&audio, chooseSound("sounds/my_walkman.wav", "sounds/obj_walkman.wav"),
+                                0, NULL, NULL, &walkmanSong);
+        ma_sound_init_from_file(&audio, chooseSound("sounds/my_tonight.wav", "sounds/silence.wav"),
+                                0, NULL, NULL, &tonightLine);
+        ma_sound_init_from_file(&audio, chooseSound("sounds/my_surprise.wav", "sounds/silence.wav"),
+                                0, NULL, NULL, &surpriseLine);
     }
 
     // render loop
@@ -966,14 +1058,18 @@ int main()
         lastFrame = currentFrame;
 
         processInput(window);
+        updateMusic();
 
-        // the interaction ends after INTERACTION_TIME seconds:
+        // the interaction ends after interactionLength seconds:
         // the camera returns to normal navigation
         if (activeObject != -1)
         {
             interactionTimer += deltaTime;
-            if (interactionTimer >= INTERACTION_TIME)
+            if (interactionTimer >= interactionLength)
+            {
                 activeObject = -1;
+                stopClips();
+            }
         }
 
         int width, height;
@@ -990,7 +1086,7 @@ int main()
         sceneShader.setFloat("material.shininess", 32.0f);
         setLights(sceneShader, currentFrame);
 
-        drawRoom(sceneShader);
+        drawRoom(sceneShader, cameraPos);
         drawObjects(sceneShader, currentFrame, whiteTexture);
         drawOverlay(buttonShader);
 

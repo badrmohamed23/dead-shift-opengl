@@ -27,7 +27,7 @@ Walk up to an object and look at it. An **E** prompt appears at the bottom of th
 | Apartment | AC unit | Dexter's blood-slide box slides out from inside the AC, then back in | `SLIDE_OUT` (translation) |
 | Apartment | Walkman (on the coffee table) | plays a short tune and pulses to the beat | `BEAT` (scale) |
 | Apartment | Shisha (next to the sofa) | the coal glows, water bubbles | `GLOW` (colour) |
-| Apartment | Tul8te cutout (by the door) | poked, it wobbles on its base | `ROCK` (rotation) |
+| Apartment | Tul8te cutout (by the door) | dances to his own song for 12 seconds | `ROCK` (rotation + translation) |
 | Kill room | Surgical lamps | switch on: they glow and the room light turns bright white over the table | `LIGHT_UP` (colour + light) |
 | Kill room | Katanas (on the wall) | come off the wall mount with a metal "shing" | `SLIDE_OUT` (translation) |
 | Kill room | M99 syringe (on the table) | picked up, turned around, put back | `LIFT` (translation + rotation) |
@@ -52,6 +52,21 @@ The shaders are `model.vert` / `model.frag` (Lab 5 lighting) and `button.vert` /
 **Visual Studio:** open `Template.sln`, choose `Debug | x64`, and press F5. `assimp-vc143-mt.dll` must be next to the project files (it already is).
 
 **MinGW (g++):** run `build.bat`. This needs the static libraries in `deps/install`, which were built once from the GLFW and Assimp sources. It produces `DarkPassenger.exe`.
+
+## Using your own music
+
+`python tools/trim_music.py <folder with the mp3 files>` cuts your own songs and voice lines into `sounds/my_*.wav`. The game uses each one when it exists, and its own sound otherwise:
+
+| File | Used for |
+|---|---|
+| `my_theme.wav` | background music |
+| `my_horror.wav` | horror mode |
+| `my_tul8te.wav` | Tul8te's 12-second dance |
+| `my_walkman.wav` | the Walkman (the interaction lasts as long as the clip) |
+| `my_tonight.wav` | picking up the M99 syringe |
+| `my_surprise.wav` | checking the garbage bag |
+
+These files are ignored by git and are not part of the submission.
 
 ## Regenerating assets
 
