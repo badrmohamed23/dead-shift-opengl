@@ -20,7 +20,7 @@ You can also click the four buttons at the bottom of the screen.
 
 ## Interactive objects
 
-Walk up to an object and look at it. An **E** prompt appears at the bottom of the screen. Press E and the camera frames the object for 3 seconds while it animates and plays its own sound, with a caption. Then it goes back to how it was.
+Walk up to an object and look at it. An **E** prompt appears at the bottom of the screen. Press E and the camera glides over to frame the object for 3 seconds while it animates and plays its own sound, with a caption. Then it goes back to how it was.
 
 | Room | Object | What happens | Animation type |
 |---|---|---|---|

@@ -135,8 +135,8 @@ std::vector<SceneObject> objects = {
     { "AC unit",        "models/ac_unit/scene.gltf",        APARTMENT, glm::vec3(-3.7f, 1.3f,  -1.5f),   90.0f, 0.7f,  NONE },
     { "Mjolnir",        "models/mjolnir/scene.gltf",        APARTMENT, glm::vec3(-2.9f, 0.0f,   2.9f),   30.0f, 0.4f,  NONE },
     { "Raccoon plush",  "models/raccoon/scene.gltf",        APARTMENT, glm::vec3(-0.6f, 0.42f, -0.15f), 180.0f, 0.4f,  NONE },  // sitting on the sofa
-    { "Blood slides",   "models/slide_stash/scene.gltf",    APARTMENT, glm::vec3(-3.75f,1.42f, -1.5f),   90.0f, 0.35f, SLIDE_OUT, 2.5f, 30.0f, 1.5f,  70.0f, "ac" },      // hidden INSIDE the AC
-    { "Walkman",        "models/walkman/scene.gltf",        APARTMENT, glm::vec3( 0.3f, 0.31f, -1.6f),    0.0f, 0.15f, BEAT,      2.5f, 35.0f, 0.4f,   0.0f, "walkman" }, // on the coffee table
+    { "Blood slides",   "models/slide_stash/scene.gltf",    APARTMENT, glm::vec3(-3.75f,1.42f, -1.5f),   90.0f, 0.35f, SLIDE_OUT, 2.5f, 30.0f, 1.6f,  45.0f, "ac" },      // hidden INSIDE the AC
+    { "Walkman",        "models/walkman/scene.gltf",        APARTMENT, glm::vec3( 0.3f, 0.31f, -1.6f),    0.0f, 0.15f, BEAT,      2.5f, 35.0f, 0.3f,   0.0f, "walkman" }, // on the coffee table
     { "Shisha",         "models/shisha/scene.gltf",         APARTMENT, glm::vec3( 1.75f,0.0f,  -0.9f),    0.0f, 0.9f,  GLOW,      2.5f, 30.0f, 1.5f,  30.0f, "shisha" },  // next to the sofa
     { "Tul8te cutout",  "models/tul8te/tul8te.obj",         APARTMENT, glm::vec3( 3.0f, 0.0f,   2.3f),  -60.0f, 1.8f,  ROCK,      3.0f, 25.0f, 2.3f, -60.0f, "tul8te" },  // greets you at the door
     // ---- The kill room: everything around the autopsy table ----
@@ -648,36 +648,46 @@ glm::mat4 setupCamera(Shader& shader, float aspect, float time, glm::vec3& camer
     glm::mat4 view, projection;
     glm::vec3 eye = playerPos + glm::vec3(0.0f, EYE_HEIGHT, 0.0f);
 
+    // the normal navigation camera (first or third person)
+    glm::vec3 normalPos;
+    if (firstPerson)
+        normalPos = eye;   // the camera is the player's eyes
+    else                   // behind and over the right shoulder
+        normalPos = eye - walkDirection() * 1.8f + glm::vec3(0.0f, 0.4f, 0.0f)
+                  + glm::normalize(glm::cross(walkDirection(), glm::vec3(0.0f, 1.0f, 0.0f))) * 0.5f;
+
+    // keep the camera inside the room (otherwise it can end up behind a wall)
+    float limit = ROOM_HALF_SIZE - 0.1f;
+    normalPos.x = glm::clamp(normalPos.x, -limit, limit);
+    normalPos.z = glm::clamp(normalPos.z, -limit, limit);
+
+    // horror: camera shake
+    if (horrorMode)
+        normalPos += glm::vec3(sin(time * 31.0f), sin(time * 47.0f), 0.0f) * 0.03f;
+
     if (activeObject != -1)
     {
-        // interaction: the camera jumps to the object's own camera position,
-        // given by a distance and a viewing angle, looking down at 30 degrees
+        // interaction: the object's own camera position, given by a distance
+        // and a viewing angle, looking down at the object at 30 degrees
         SceneObject& object = objects[activeObject];
         glm::vec3 centre = objectCentre(object);
         float angle = glm::radians(object.cameraAngle);
         float down = glm::radians(30.0f);
         glm::vec3 direction(sin(angle) * cos(down), sin(down), cos(angle) * cos(down));
-        cameraPos = centre + direction * object.cameraDistance;
-        view = glm::lookAt(cameraPos, centre, glm::vec3(0.0f, 1.0f, 0.0f));
-        projection = glm::perspective(glm::radians(45.0f), aspect, 0.1f, 100.0f);
+        glm::vec3 inspectPos = centre + direction * object.cameraDistance;
+
+        // the camera glides there in the first 0.6 s and back in the last 0.6 s:
+        // blend goes 0 -> 1, stays at 1, then goes back to 0
+        float blend = glm::smoothstep(0.0f, 0.6f, interactionTimer)
+                    * (1.0f - glm::smoothstep(INTERACTION_TIME - 0.6f, INTERACTION_TIME, interactionTimer));
+        cameraPos = glm::mix(normalPos, inspectPos, blend);
+        glm::vec3 target = glm::mix(normalPos + lookDirection(), centre, blend);
+        view = glm::lookAt(cameraPos, target, glm::vec3(0.0f, 1.0f, 0.0f));
+        projection = glm::perspective(glm::radians(glm::mix(60.0f, 45.0f, blend)), aspect, 0.1f, 100.0f);
     }
     else if (currentView == VIEW_NORMAL)
     {
-        if (firstPerson)
-            cameraPos = eye;   // the camera is the player's eyes
-        else                   // behind and over the right shoulder
-            cameraPos = eye - walkDirection() * 1.8f + glm::vec3(0.0f, 0.4f, 0.0f)
-                      + glm::normalize(glm::cross(walkDirection(), glm::vec3(0.0f, 1.0f, 0.0f))) * 0.5f;
-
-        // keep the camera inside the room (otherwise it can end up behind a wall)
-        float limit = ROOM_HALF_SIZE - 0.1f;
-        cameraPos.x = glm::clamp(cameraPos.x, -limit, limit);
-        cameraPos.z = glm::clamp(cameraPos.z, -limit, limit);
-
-        // horror: camera shake
-        if (horrorMode)
-            cameraPos += glm::vec3(sin(time * 31.0f), sin(time * 47.0f), 0.0f) * 0.03f;
-
+        cameraPos = normalPos;
         view = glm::lookAt(cameraPos, cameraPos + lookDirection(), glm::vec3(0.0f, 1.0f, 0.0f));
         projection = glm::perspective(glm::radians(60.0f), aspect, 0.1f, 100.0f);
     }

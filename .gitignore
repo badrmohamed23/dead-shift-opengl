@@ -3,3 +3,4 @@ deps/
 *.o
 x64/
 .vs/
+*.zip
