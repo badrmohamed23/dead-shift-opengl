@@ -12,7 +12,8 @@
 //    1 / 2 / 3      top / front / side view
 //    4              perspective: switch first <-> third person
 //                   (from top/front/side it goes back to normal navigation)
-//    L              change the ceiling lamp colour
+//    L              change the brightness of the three lights
+//    K              change the colour of the three lights
 //    H              horror mode on / off
 //    Esc            quit
 //  The four view buttons at the bottom of the screen can also be clicked.
@@ -74,7 +75,8 @@ int currentRoom = APARTMENT;
 int currentView = VIEW_NORMAL;
 bool firstPerson = true;   // the "Perspective" button toggles this
 bool horrorMode = false;
-int lampColour = 0;        // changed with L
+int lightColour = 0;       // changed with K
+int lightLevel = 0;        // brightness, changed with L
 
 // the player
 glm::vec3 playerPos(0.0f, 0.0f, 2.8f);
@@ -160,7 +162,7 @@ std::vector<SceneObject> objects = {
     { "AC unit",        "models/ac_unit/scene.gltf",        APARTMENT, glm::vec3(-3.7f, 1.3f,  -1.5f),   90.0f, 0.7f,  NONE },
     { "Mjolnir",        "models/mjolnir/scene.gltf",        APARTMENT, glm::vec3(-2.9f, 0.0f,   2.9f),   30.0f, 0.4f,  NONE },
     { "Raccoon plush",  "models/raccoon/scene.gltf",        APARTMENT, glm::vec3(-0.6f, 0.42f, -0.15f), 180.0f, 0.4f,  NONE },  // sitting on the sofa
-    { "Blood slides",   "models/slide_stash/scene.gltf",    APARTMENT, glm::vec3(-3.75f,1.42f, -1.5f),   90.0f, 0.35f, SLIDE_OUT, 2.5f, 30.0f, 1.6f,  45.0f, "ac" },      // hidden INSIDE the AC
+    { "Blood slides",   "models/slide_stash/scene.gltf",    APARTMENT, glm::vec3(-3.75f,1.42f, -1.5f),   90.0f, 0.35f, SLIDE_OUT, 2.5f, 30.0f, 0.6f,  60.0f, "ac" },      // hidden INSIDE the AC
     { "Walkman",        "models/walkman/scene.gltf",        APARTMENT, glm::vec3( 0.3f, 0.31f, -1.6f),    0.0f, 0.15f, BEAT,      2.5f, 35.0f, 0.3f,   0.0f, "walkman" }, // on the coffee table
     { "Shisha",         "models/shisha/scene.gltf",         APARTMENT, glm::vec3( 1.75f,0.0f,  -0.9f),    0.0f, 0.9f,  GLOW,      2.5f, 30.0f, 1.5f,  30.0f, "shisha" },  // next to the sofa
     { "Tul8te cutout",  "models/tul8te/tul8te.obj",         APARTMENT, glm::vec3( 3.0f, 0.0f,   2.3f),  -60.0f, 1.8f,  ROCK,      3.0f, 25.0f, 2.3f, -60.0f, "tul8te" },  // greets you at the door
@@ -171,8 +173,8 @@ std::vector<SceneObject> objects = {
     { "Bleach",         "models/bleach/scene.gltf",         KILL_ROOM, glm::vec3(-3.55f,0.0f,  -1.6f),    0.0f, 0.35f, NONE },  // the clean-up corner
     { "Chainsaw",       "models/chainsaw/scene.gltf",       KILL_ROOM, glm::vec3(-3.4f, 0.0f,  -3.4f),   60.0f, 0.8f,  NONE },
     { "Surgical lamps", "models/surgical_lamp/scene.gltf",  KILL_ROOM, glm::vec3( 1.6f, 0.0f,  -0.5f),  -90.0f, 2.6f,  LIGHT_UP,  3.0f, 35.0f, 3.2f,  20.0f, "lamp" },    // beside the table
-    { "Katanas",        "models/katanas/scene.gltf",        KILL_ROOM, glm::vec3( 3.85f,1.1f,   1.6f),  -90.0f, 1.0f,  SLIDE_OUT, 2.5f, 30.0f, 1.7f, -90.0f, "katanas" }, // on the wall
-    { "M99 syringe",    "models/syringe/scene.gltf",        KILL_ROOM, glm::vec3( 0.3f, 0.87f, -0.1f),    0.0f, 0.25f, LIFT,      2.0f, 35.0f, 0.5f,  60.0f, "syringe" }, // on the table
+    { "Katanas",        "models/katanas/scene.gltf",        KILL_ROOM, glm::vec3( 3.85f,1.1f,   1.6f),  -90.0f, 1.0f,  SLIDE_OUT, 2.5f, 30.0f, 1.3f, -90.0f, "katanas" }, // on the wall
+    { "M99 syringe",    "models/syringe/scene.gltf",        KILL_ROOM, glm::vec3( 0.3f, 0.87f, -0.1f),    0.0f, 0.25f, LIFT,      2.0f, 35.0f, 0.27f, 60.0f, "syringe" }, // on the table
     { "Garbage bag",    "models/garbage_bag/scene.gltf",    KILL_ROOM, glm::vec3(-3.1f, 0.0f,  -2.4f),   90.0f, 0.8f,  SHAKE,     2.5f, 30.0f, 1.3f,  60.0f, "bag" },
 };
 
@@ -266,12 +268,13 @@ glm::vec3 objectCentre(const SceneObject& object)
     return object.position + glm::vec3(0.0f, height / 2.0f, 0.0f);
 }
 
-// How far along the current interaction's animation is: goes 0 -> 1, stays at 1
-// for a moment, then goes back to 0, so the object ends in its initial state.
+// How far along the current interaction is: goes 0 -> 1 in the first 0.6 s,
+// stays at 1, then goes back to 0 in the last 0.6 s, so the object ends in its
+// initial state. The camera glides with the same value.
 float interactionAmount()
 {
-    float t = interactionTimer / interactionLength;  // 0 -> 1 over the interaction
-    return glm::clamp(1.6f * sin(t * 3.14159f), 0.0f, 1.0f);
+    return glm::smoothstep(0.0f, 0.6f, interactionTimer)
+           * (1.0f - glm::smoothstep(interactionLength - 0.6f, interactionLength, interactionTimer));
 }
 
 // Finds the interactive object the player is close to AND looking at.
@@ -611,10 +614,17 @@ void keyCallback(GLFWwindow* window, int key, int scancode, int action, int mods
     if (key >= GLFW_KEY_1 && key <= GLFW_KEY_4)
         pressViewButton(key - GLFW_KEY_1);
 
-    // L: change the ceiling lamp colour
+    // L: change the brightness of all three lights (normal, bright, dim)
     if (key == GLFW_KEY_L)
     {
-        lampColour = (lampColour + 1) % 3;
+        lightLevel = (lightLevel + 1) % 3;
+        playSound("sounds/click.wav");
+    }
+
+    // K: change the colour of all three lights
+    if (key == GLFW_KEY_K)
+    {
+        lightColour = (lightColour + 1) % 3;
         playSound("sounds/click.wav");
     }
 
@@ -666,9 +676,13 @@ void framebufferSizeCallback(GLFWwindow* window, int width, int height)
 // ---------------------------------------------------------------------
 void setLights(Shader& shader, float time)
 {
-    // the 3 colours the L key cycles through: warm, cold blue, green
+    // the K key cycles through 3 colour sets (warm, cold blue, green),
+    // and each set changes all three lights
     glm::vec3 lampColours[3] = { glm::vec3(1.0f, 0.85f, 0.6f), glm::vec3(0.5f, 0.7f, 1.0f), glm::vec3(0.5f, 1.0f, 0.6f) };
-    glm::vec3 lamp = lampColours[lampColour];
+    glm::vec3 moonColours[3] = { glm::vec3(0.55f, 0.6f, 0.8f), glm::vec3(0.3f, 0.5f, 1.2f), glm::vec3(0.4f, 1.0f, 0.55f) };
+    glm::vec3 torchColours[3] = { glm::vec3(1.0f, 1.0f, 0.9f), glm::vec3(0.5f, 0.7f, 1.2f), glm::vec3(0.6f, 1.2f, 0.6f) };
+    glm::vec3 lamp = lampColours[lightColour];
+    glm::vec3 torch = torchColours[lightColour];
     float moon = 0.35f;
 
     if (horrorMode)
@@ -677,12 +691,19 @@ void setLights(Shader& shader, float time)
         float flicker = 0.55f + 0.45f * sin(time * 23.0f) * sin(time * 7.0f);
         lamp = glm::vec3(1.0f, 0.1f, 0.05f) * flicker;
         moon = 0.12f;
+        torch *= 0.7f + 0.3f * sin(time * 17.0f);   // the flashlight flickers too
     }
+
+    // the L key: intensity of all three lights (normal, bright, dim)
+    float brightness[3] = { 1.0f, 1.7f, 0.35f };
+    lamp *= brightness[lightLevel];
+    torch *= brightness[lightLevel];
+    moon *= brightness[lightLevel];
 
     // directional light: moonlight through the window
     shader.setVec3("dirLight.direction", -0.3f, -1.0f, -0.4f);
     shader.setVec3("dirLight.ambient", glm::vec3(0.08f) * moon / 0.35f);
-    shader.setVec3("dirLight.diffuse", glm::vec3(0.55f, 0.6f, 0.8f) * moon);
+    shader.setVec3("dirLight.diffuse", moonColours[lightColour] * moon);
     shader.setVec3("dirLight.specular", glm::vec3(0.3f));
 
     // point light: the ceiling lamp. In horror mode it also swings around.
@@ -709,8 +730,8 @@ void setLights(Shader& shader, float time)
     shader.setVec3("spotLight.position", playerPos + glm::vec3(0.0f, EYE_HEIGHT - 0.2f, 0.0f));
     shader.setVec3("spotLight.direction", lookDirection());
     shader.setVec3("spotLight.ambient", 0.0f, 0.0f, 0.0f);
-    shader.setVec3("spotLight.diffuse", 1.0f, 1.0f, 0.9f);
-    shader.setVec3("spotLight.specular", 1.0f, 1.0f, 1.0f);
+    shader.setVec3("spotLight.diffuse", torch);
+    shader.setVec3("spotLight.specular", torch);
     shader.setFloat("spotLight.constant", 1.0f);
     shader.setFloat("spotLight.linear", 0.09f);
     shader.setFloat("spotLight.quadratic", 0.032f);
@@ -742,15 +763,19 @@ glm::mat4 setupCamera(Shader& shader, float aspect, float time, glm::vec3& camer
         // and a viewing angle, looking down at the object at 30 degrees
         SceneObject& object = objects[activeObject];
         glm::vec3 centre = objectCentre(object);
+        // follow the objects that move away from their starting place
+        glm::vec3 facing(sin(glm::radians(object.rotationY)), 0.0f, cos(glm::radians(object.rotationY)));
+        if (object.animation == SLIDE_OUT)
+            centre += facing * 0.6f * interactionAmount();   // the slide box, the katanas
+        if (object.animation == LIFT)
+            centre.y += 0.1f * interactionAmount();          // the syringe being picked up
         float angle = glm::radians(object.cameraAngle);
         float down = glm::radians(30.0f);
         glm::vec3 direction(sin(angle) * cos(down), sin(down), cos(angle) * cos(down));
         glm::vec3 inspectPos = centre + direction * object.cameraDistance;
 
-        // the camera glides there in the first 0.6 s and back in the last 0.6 s:
-        // blend goes 0 -> 1, stays at 1, then goes back to 0
-        float blend = glm::smoothstep(0.0f, 0.6f, interactionTimer)
-                    * (1.0f - glm::smoothstep(interactionLength - 0.6f, interactionLength, interactionTimer));
+        // the camera glides there and back together with the object's animation
+        float blend = interactionAmount();
         cameraPos = glm::mix(normalPos, inspectPos, blend);
         glm::vec3 target = glm::mix(normalPos + lookDirection(), centre, blend);
         view = glm::lookAt(cameraPos, target, glm::vec3(0.0f, 1.0f, 0.0f));
@@ -830,10 +855,18 @@ void drawObjects(Shader& shader, float time, unsigned int whiteTexture)
             case SLIDE_OUT: // e.g. the slide box comes out of the AC
                 position += facing * 0.6f * amount;
                 break;
-            case LIFT:      // picked up, turned around once, put back
-                position.y += 0.1f * amount;
-                rotation += 360.0f * t / interactionLength;
+            case LIFT:      // picked up and held sideways in front of the camera, then put back
+            {
+                float half = object.size / 2.0f;
+                tilt = 90.0f * amount;   // from standing to lying flat
+                rotation = glm::mix(object.rotationY, object.cameraAngle + 90.0f, amount)
+                           + 25.0f * sin(t * 2.0f) * amount;
+                // tilting turns it around its bottom end, so move it to keep its middle in place
+                glm::vec3 along(sin(glm::radians(rotation)), 0.0f, cos(glm::radians(rotation)));
+                position.y += half + 0.1f * amount - half * cos(glm::radians(tilt));
+                position -= along * half * sin(glm::radians(tilt));
                 break;
+            }
             case ROCK:      // the cutout dances: sways side to side on the beat and hops
                 tilt = 7.0f * sin(t * 3.14159f / 0.6f) * amount;                  // one beat = 0.6 s
                 rotation += 25.0f * sin(t * 3.14159f / 1.2f) * amount;

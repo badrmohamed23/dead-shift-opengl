@@ -12,7 +12,8 @@ Two rooms you can walk around in: Dexter's apartment and the kill room.
 | Tab | Switch room |
 | 1 / 2 / 3 | Top / front / side view (you can still walk) |
 | 4 | Back to normal view; when already there, switches between first and third person |
-| L | Change the ceiling lamp colour |
+| L | Change the brightness of all three lights (normal, bright, dim) |
+| K | Change the colour of all three lights (warm, blue, green) |
 | H | Horror mode on/off |
 | Esc | Quit |
 
@@ -30,7 +31,7 @@ Walk up to an object and look at it. An **E** prompt appears at the bottom of th
 | Apartment | Tul8te cutout (by the door) | dances to his own song for 12 seconds | `ROCK` (rotation + translation) |
 | Kill room | Surgical lamps | switch on: they glow and the room light turns bright white over the table | `LIGHT_UP` (colour + light) |
 | Kill room | Katanas (on the wall) | come off the wall mount with a metal "shing" | `SLIDE_OUT` (translation) |
-| Kill room | M99 syringe (on the table) | picked up, turned around, put back | `LIFT` (translation + rotation) |
+| Kill room | M99 syringe (on the table) | picked up, held sideways, put back | `LIFT` (translation + rotation) |
 | Kill room | Garbage bag | something inside it struggles | `SHAKE` (rotation) |
 
 Each object has its own `range`, `viewAngle`, `cameraDistance` and `cameraAngle` in the `objects` table at the top of `main.cpp`. Its `key` names its sound (`sounds/obj_<key>.wav`) and its prompt and caption images (`ui/prompt_<key>.png`, `ui/caption_<key>.png`).
